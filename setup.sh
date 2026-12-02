@@ -371,7 +371,7 @@ dp_ask_deploy_steps() {
 dp_v_node_major() { [[ "$1" =~ ^[0-9]{2}$ ]]; }
 dp_v_db_ver() { [[ "$1" =~ ^[0-9]{1,2}(\.[0-9]+)?$ ]]; }
 
-# Database major version to suggest: what the repo's CI/DDEV/compose use; an existing install
+# Database major version to suggest: what the repo's CI/compose use; an existing install
 # keeps what it runs (the kit's old defaults), since a new major does not read old data.
 _dp_db_version_default() {
   local v="" f
@@ -386,9 +386,6 @@ _dp_db_version_default() {
     v="$(grep -oE "$([[ $DB_ENGINE == mysql ]] && echo 'mariadb:[0-9]+(\.[0-9]+)?' || echo 'postgres:[0-9]+')" "$f" | head -1 | cut -d: -f2)"
     [[ -n "$v" ]] && break
   done
-  if [[ -z "$v" && -f "${REPO_ROOT}/.ddev/config.yaml" ]]; then
-    v="$(sed -n '/^database:/,/^[a-z]/p' "${REPO_ROOT}/.ddev/config.yaml" | sed -nE 's/^ *version: *"?([0-9.]+)"?.*/\1/p' | head -1)"
-  fi
   echo "${v:-$([[ $DB_ENGINE == mysql ]] && echo 11 || echo 17)}"
 }
 

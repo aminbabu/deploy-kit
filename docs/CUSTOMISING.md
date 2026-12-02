@@ -45,7 +45,7 @@ Asked with the components (`setup.sh components`):
 
 | Setting | Effect |
 |---|---|
-| `DB_VERSION` | Database major version. Default: the `postgres:N` / `mariadb:N` image in your CI or compose files, or DDEV's database version, else 17 (PostgreSQL) / 11 (MariaDB). Existing installs default to what they run. With `docker` it sets `POSTGRES_IMAGE`/`MARIADB_IMAGE`, unless you pin those. With `native` PostgreSQL it installs `postgresql-N`, from apt.postgresql.org if needed. Changing it asks first, because data isn't upgraded. |
+| `DB_VERSION` | Database major version. Default: the `postgres:N` / `mariadb:N` image in your CI or compose files, else 17 (PostgreSQL) / 11 (MariaDB). Existing installs default to what they run. With `docker` it sets `POSTGRES_IMAGE`/`MARIADB_IMAGE`, unless you pin those. With `native` PostgreSQL it installs `postgresql-N`, from apt.postgresql.org if needed. Changing it asks first, because data isn't upgraded. |
 | `FRONTEND_API_MODE` | `direct`: the browser calls the API domain, and the deploy checks CORS. `proxy`: Next.js `rewrites()` forward `/api` to Laravel, the CORS checks are skipped, and the API domain still serves other clients (mobile apps, merchants). Default: `proxy` when `next.config` has a `source: '/api…'` rewrite. |
 
 The answers are saved in `~/<project>/project.env`, and editing them there works too.
