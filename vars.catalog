@@ -51,7 +51,10 @@ REDIS_HOST|managed|core||
 REDIS_PORT|managed|core||
 REDIS_PASSWORD|managed|core||
 REDIS_DB|managed|core||
+REDIS_CACHE_DB|managed|core||
+REDIS_PREFIX|managed|core||
 CACHE_PREFIX|managed|core||
+HORIZON_PREFIX|managed|core||
 MINIO_ACCESS_KEY_ID|managed|storage||
 MINIO_SECRET_ACCESS_KEY|managed|storage||
 MINIO_REGION|managed|storage||

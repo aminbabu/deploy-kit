@@ -47,6 +47,7 @@ Asked with the components (`setup.sh components`):
 |---|---|
 | `DB_VERSION` | Database major version. Default: the `postgres:N` / `mariadb:N` image in your CI or compose files, else 17 (PostgreSQL) / 11 (MariaDB). Existing installs default to what they run. With `docker` it sets `POSTGRES_IMAGE`/`MARIADB_IMAGE`, unless you pin those. With `native` PostgreSQL it installs `postgresql-N`, from apt.postgresql.org if needed. Changing it asks first, because data isn't upgraded. |
 | `FRONTEND_API_MODE` | `direct`: the browser calls the API domain, and the deploy checks CORS. `proxy`: Next.js `rewrites()` forward `/api` to Laravel, the CORS checks are skipped, and the API domain still serves other clients (mobile apps, merchants). Default: `proxy` when `next.config` has a `source: '/api…'` rewrite. |
+| `REDIS_ISOLATE_CACHE` | `y` (default): assigns a dedicated `REDIS_CACHE_DB` alongside `REDIS_DB` per environment (e.g. `0/1`, next project `2/3`) so `cache:clear` never wipes sessions/queues and projects sharing native Redis never collide on Laravel's default cache DB `1`. `n`: sets `REDIS_CACHE_DB` equal to `REDIS_DB`. Deploy always writes unique `REDIS_PREFIX`, `CACHE_PREFIX`, and (with Horizon) `HORIZON_PREFIX`. |
 
 The answers are saved in `~/<project>/project.env`, and editing them there works too.
 

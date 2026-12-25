@@ -99,17 +99,23 @@ dp_write_managed() {
     dp_env_sync "$file" DATABASE_URL "${db_scheme}://${db_user}:${!db_pass_key:-}@${db_host}:${db_port}/${db_name}" 1
   fi
 
-  # Redis (one DB index per env)
+  # Redis (isolated DB index(es) and key prefixes per env)
   if [[ "$REDIS_MODE" != none ]]; then
-    local r_host r_port r_db
+    local r_host r_port r_db r_cache_db r_prefix
     r_host="$(dp_svc_host "$REDIS_MODE" redis "${REDIS_HOST:-}")"
     r_port="$(dp_svc_port "$REDIS_MODE" 6379 "$REDIS_PORT")"
     r_db="$(dp_ev "$env" REDIS_DB)"
+    r_cache_db="$(dp_ev "$env" REDIS_CACHE_DB)"
+    [[ -z "$r_cache_db" ]] && r_cache_db="$r_db"
+    r_prefix="$(dp_env_snake "$PROJECT_SLUG")_${snake}_"
     dp_env_sync "$file" REDIS_CLIENT phpredis
     dp_env_sync "$file" REDIS_HOST "$r_host"
     dp_env_sync "$file" REDIS_PORT "$r_port"
     dp_env_sync "$file" REDIS_PASSWORD "${REDIS_PASSWORD:-}" 1
     dp_env_sync "$file" REDIS_DB "$r_db"
+    dp_env_sync "$file" REDIS_CACHE_DB "$r_cache_db"
+    dp_env_sync "$file" REDIS_PREFIX "$r_prefix"
+    [[ "${QUEUE_WORKER:-none}" == horizon ]] && dp_env_sync "$file" HORIZON_PREFIX "${r_prefix}horizon:"
     if [[ "${BACKEND_STACK:-laravel}" != "laravel" ]]; then
       if [[ -n "${REDIS_PASSWORD:-}" ]]; then
         dp_env_sync "$file" REDIS_URL "redis://:${REDIS_PASSWORD}@${r_host}:${r_port}/${r_db:-0}" 1

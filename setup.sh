@@ -331,6 +331,9 @@ dp_ask_components() {
     dp_ask DB_VERSION "$([[ $DB_ENGINE == mysql ]] && echo MariaDB || echo PostgreSQL) major version" "$(_dp_db_version_default)" dp_v_db_ver
   fi
   dp_choose REDIS_MODE "Redis for cache/session/queue (none = use the database)" docker docker native external none
+  if [[ "$REDIS_MODE" != none ]]; then
+    dp_choose REDIS_ISOLATE_CACHE "Isolate Redis cache in its own DB per environment?" y y n
+  fi
   dp_choose STORAGE_MODE "File storage (minio-* = bundled MinIO; s3 = external S3/R2/B2; local = disk)" minio-docker minio-docker minio-native s3 local
   if [[ "$REDIS_MODE" == none ]]; then
     [[ "$(dp_saved QUEUE_WORKER)" == horizon ]] && S_QUEUE_WORKER=worker
@@ -463,15 +466,31 @@ dp_ask_env_hosts() {
   dp_claim_known_ports "$env"
   dp_ask_port "${up}_API_PORT" "${env} API loopback port" 8100
   dp_fe_on && dp_ask_port "${up}_FRONTEND_PORT" "${env} frontend loopback port" 3100
-  local rdb="${up}_REDIS_DB"
+  local rdb="${up}_REDIS_DB" rcdb="${up}_REDIS_CACHE_DB"
   if [[ -z "${!rdb:-}" ]]; then printf -v "$rdb" '%s' "$(dp_saved "$rdb")"; fi
-  if [[ -z "${!rdb:-}" ]]; then
+  if [[ -z "${!rcdb:-}" ]]; then printf -v "$rcdb" '%s' "$(dp_saved "$rcdb")"; fi
+  if [[ "${REDIS_MODE:-docker}" != none ]]; then
     local used="" e n=0 k
-    for e in $ENABLED_ENVS; do k="$(dp_env_upper "$e")_REDIS_DB"; used+=" ${!k:-$(dp_saved "$k")} "; done
+    for e in $ENABLED_ENVS; do
+      k="$(dp_env_upper "$e")_REDIS_DB"; used+=" ${!k:-$(dp_saved "$k")} "
+      k="$(dp_env_upper "$e")_REDIS_CACHE_DB"; used+=" ${!k:-$(dp_saved "$k")} "
+    done
     # A shared Redis (native/external): skip DB numbers other projects already use.
-    used+=" $(dp_other_project_values '[A-Z0-9_]+_REDIS_DB' | tr '\n' ' ') "
-    while [[ "$used" == *" $n "* ]]; do n=$((n + 1)); done
-    printf -v "$rdb" '%s' "$n"
+    used+=" $(dp_other_project_values '[A-Z0-9_]+_REDIS_(CACHE_)?DB' | tr '\n' ' ') "
+    if [[ -z "${!rdb:-}" ]]; then
+      while [[ "$used" == *" $n "* ]]; do n=$((n + 1)); done
+      printf -v "$rdb" '%s' "$n"
+      used+=" $n "
+    fi
+    if [[ "${REDIS_ISOLATE_CACHE:-y}" == y ]]; then
+      if [[ -z "${!rcdb:-}" || "${!rcdb}" == "${!rdb}" ]]; then
+        n=0
+        while [[ "$used" == *" $n "* ]]; do n=$((n + 1)); done
+        printf -v "$rcdb" '%s' "$n"
+      fi
+    else
+      printf -v "$rcdb" '%s' "${!rdb}"
+    fi
   fi
   dp_ask_env_db "$env"
 }
@@ -528,7 +547,7 @@ DP_STATE_KEYS=(OS_FAMILY PROJECT_SLUG APP_HOME REPO_URL REPO_PATH RUNTIME EDGE_M
   CERTBOT_EMAIL TLS_CERT TLS_KEY PHP_VERSION FPM_SOCK FPM_SERVICE ROOT_DOMAIN ENABLED_ENVS MEDIA_HOST
   BACKEND_STACK FRONTEND_STACK BACKEND_DIR FRONTEND_ENABLED FRONTEND_DIR API_PREFIX BACKEND_DOCKERFILE BACKEND_CONTEXT FRONTEND_DOCKERFILE FRONTEND_CONTEXT
   FRONTEND_INSTALL_CMD FRONTEND_BUILD_CMD HEALTH_PATH POST_DEPLOY_ARTISAN QUEUE_WORK_ARGS NODE_VERSION SEED_ADMIN_CMD FRONTEND_API_MODE
-  DB_ENGINE DB_VERSION DB_MODE REDIS_MODE STORAGE_MODE QUEUE_WORKER SCHEDULER_ENABLED
+  DB_ENGINE DB_VERSION DB_MODE REDIS_MODE REDIS_ISOLATE_CACHE STORAGE_MODE QUEUE_WORKER SCHEDULER_ENABLED
   DB_LOCAL_PORT DB_ROOT_USER REDIS_HOST REDIS_PORT MINIO_PORT MINIO_CONSOLE_PORT MINIO_ROOT_USER BACKUP_ENVS BACKUP_KEEP)
 
 dp_save_state() {
@@ -541,7 +560,7 @@ dp_save_state() {
   done
   for env in $ENABLED_ENVS; do
     up="$(dp_env_upper "$env")"
-    for k in FRONTEND_HOST API_HOST BRANCH API_PORT FRONTEND_PORT FRONTEND_ENV REDIS_DB DB_HOST DB_PORT DB_DATABASE DB_USERNAME; do
+    for k in FRONTEND_HOST API_HOST BRANCH API_PORT FRONTEND_PORT FRONTEND_ENV REDIS_DB REDIS_CACHE_DB DB_HOST DB_PORT DB_DATABASE DB_USERNAME; do
       local v="${up}_${k}"; declare -p "$v" >/dev/null 2>&1 && dp_state_set "$v" "${!v}"
     done
     local pw="DB_PASSWORD_${up}"; declare -p "$pw" >/dev/null 2>&1 && dp_secret_set "$pw" "${!pw}"
