@@ -532,7 +532,7 @@ DP_STATE_KEYS=(OS_FAMILY PROJECT_SLUG APP_HOME REPO_URL REPO_PATH RUNTIME EDGE_M
   DB_LOCAL_PORT DB_ROOT_USER REDIS_HOST REDIS_PORT MINIO_PORT MINIO_CONSOLE_PORT MINIO_ROOT_USER BACKUP_ENVS BACKUP_KEEP)
 
 dp_save_state() {
-  mkdir -p "${APP_HOME}/shared"; chmod 700 "$APP_HOME" "${APP_HOME}/shared"
+  mkdir -p "${APP_HOME}/shared"; chmod 711 "$APP_HOME"; chmod 700 "${APP_HOME}/shared"
   [[ -f "$(dp_state_file)" ]] || install -m 600 /dev/null "$(dp_state_file)"
   [[ -f "$(dp_secrets_file)" ]] || install -m 600 /dev/null "$(dp_secrets_file)"
   local k env up
