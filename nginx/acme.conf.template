@@ -2,7 +2,7 @@
 server {
     listen ${HTTP_PORT};
     listen [::]:${HTTP_PORT};
-    server_name ${SITE_HOST};
+    server_name ${SERVER_NAMES};
     location /.well-known/acme-challenge/ { root /var/www/certbot; }
     location / { return 503; }
 }

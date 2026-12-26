@@ -25,6 +25,16 @@ dp_edge_sites() {
   return 0
 }
 
+_dp_is_apex_frontend_host() { # host -> 0 when it is an enabled env's apex FRONTEND_HOST
+  local host="$1" env
+  [[ "$host" != www.* && "$host" =~ ^[^.]+\.[^.]+$ ]] || return 1
+  dp_fe_on || return 1
+  for env in $ENABLED_ENVS; do
+    [[ "$host" == "$(dp_ev "$env" FRONTEND_HOST)" ]] && return 0
+  done
+  return 1
+}
+
 dp_edge_need_nginx() { [[ "$EDGE_MODE" != "panel" || "$RUNTIME" == "native" ]]; }
 
 dp_edge_prereqs() {
@@ -113,16 +123,22 @@ dp_edge_apply() {
     MAP_VAR="$map_var" MAX_BODY="${MAX_BODY:-64m}")
 
   while read -r host up; do
+    local with_www=0 server_names="$host" certbot_domains=(-d "$host")
+    if _dp_is_apex_frontend_host "$host"; then
+      with_www=1
+      server_names="${host} www.${host}"
+      certbot_domains=(-d "$host" -d "www.${host}")
+    fi
     name="$(_dp_site_name "$host")"
     if [[ "$EDGE_MODE" == "certbot" ]]; then
       cert="/etc/letsencrypt/live/${host}/fullchain.pem"; key="/etc/letsencrypt/live/${host}/privkey.pem"
       if ! sudo test -f "$cert"; then
-        _dp_render acme.conf.template "${DP_NGINX_AVAIL}/${name}" SITE_HOST="$host" HTTP_PORT="${PUBLIC_HTTP_PORT:-80}"
+        _dp_render acme.conf.template "${DP_NGINX_AVAIL}/${name}" SITE_HOST="$host" SERVER_NAMES="$server_names" HTTP_PORT="${PUBLIC_HTTP_PORT:-80}"
         _dp_enable "$name"; _dp_reload_nginx
-        dp_info "Requesting certificate for ${host}"
-        if ! sudo certbot certonly --webroot -w /var/www/certbot -d "$host" --cert-name "$host" \
+        dp_info "Requesting certificate for ${server_names}"
+        if ! sudo certbot certonly --webroot -w /var/www/certbot "${certbot_domains[@]}" --cert-name "$host" \
           --email "$CERTBOT_EMAIL" --agree-tos --non-interactive --keep-until-expiring; then
-          dp_warn "certbot failed for ${host} (DNS must point here and port ${PUBLIC_HTTP_PORT:-80} be reachable). Site left in ACME-only mode; re-run: setup.sh edge"
+          dp_warn "certbot failed for ${server_names} (DNS must point here and port ${PUBLIC_HTTP_PORT:-80} be reachable). Site left in ACME-only mode; re-run: setup.sh edge"
           continue
         fi
       fi
@@ -145,6 +161,12 @@ dp_edge_apply() {
       _dp_render site.conf.template "${DP_NGINX_AVAIL}/${name}" SITE_HOST="$host" UPSTREAM="$up" CERT="$cert" KEY="$key" "${common[@]}"
     fi
     _dp_enable "$name"
+    if [[ "$with_www" == "1" ]]; then
+      local www_name
+      www_name="$(_dp_site_name "www.${host}")"
+      _dp_render www-redirect.conf.template "${DP_NGINX_AVAIL}/${www_name}" SITE_HOST="$host" CERT="$cert" KEY="$key" "${common[@]}"
+      _dp_enable "$www_name"
+    fi
   done < <(dp_edge_sites)
 
   if [[ "$EDGE_MODE" == "certbot" ]]; then
