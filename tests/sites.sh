@@ -66,7 +66,7 @@ C
 printf '#!/bin/sh\nexec "$@"\n' >"$T/bin/sudo"
 printf '#!/bin/sh\nexec %s -c %s "$@"\n' "$NGINX" "$T/srv/nginx.conf" >"$T/bin/nginx"
 printf '#!/bin/sh\necho "$@" >>%s\nexec nginx -s reload\n' "$T/srv/reloads" >"$T/bin/systemctl"
-printf '#!/bin/sh\n[ "$1" = box ] || exit 9\n[ -e %s ] && { cat >/dev/null; exit 255; }\nexec bash -c "$2"\n' "$T/broken" >"$T/bin/ssh"
+printf '#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = box ] || exit 9\n[ -e %s ] && { cat >/dev/null; exit 255; }\nexec bash -c "$2"\n' "$T/broken" >"$T/bin/ssh"
 chmod +x "$T"/bin/*
 export PATH="$T/bin:$PATH" DP_NGINX_AVAIL="$T/srv/avail" DP_NGINX_ENABLED="$T/srv/on"
 cert() { # names

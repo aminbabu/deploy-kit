@@ -61,11 +61,12 @@ load_conf() { # file
 # --- on your computer ---------------------------------------------------------
 remote() { # command for the server; every value in it has passed load_conf
   [[ "$SERVER" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]*$ ]] || dp_die "SERVER: what you write after ssh"
-  ssh "$SERVER" "$1"
+  # One connection for the whole run, so a password is asked for once.
+  ssh -o ControlMaster=auto -o ControlPersist=60 -o "ControlPath=~/.ssh/sites-%C" "$SERVER" "$1"
 }
 send() { # folder on the server, folder here, what of it...
   local to="$1" from="$2"; shift 2
-  COPYFILE_DISABLE=1 tar -C "$from" -czf - "$@" | remote "mkdir -p '${to}' && tar -C '${to}' -xzf - && chmod -R u=rwX,go=rX '${to}'"
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$from" -czf - "$@" | remote "mkdir -p '${to}' && tar -C '${to}' -xzf - && chmod -R u=rwX,go=rX '${to}'"
 }
 
 cmd_push() {
