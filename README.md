@@ -197,6 +197,40 @@ Running `deploy/setup.sh` again is safe: it remembers this app's answers, so pre
 
 ---
 
+## Many static sites
+
+For finished files only (documentation, landing pages), with no app or database behind them. `sites.sh` works alone: it shares nothing with `setup.sh` and `deploy.sh`, and touches only nginx files that it made itself.
+
+1. **On your computer:** copy `sites.conf.example` to `sites.conf` and fill in your server, your certificate and one line per site. Then build and upload:
+
+   ```bash
+   bash sites.sh push
+   ```
+
+2. **On the server, once:** nginx and a certificate for all the addresses must be there already. `push` prints this command for you:
+
+   ```bash
+   bash <REMOTE_DIR>/kit/sites.sh setup
+   ```
+
+From then on, `push` is enough.
+
+| I want to… | Command | Where |
+|---|---|---|
+| Build, upload and switch all sites | `sites.sh push` | your computer |
+| Upload what is already built | `sites.sh push --no-build` | your computer |
+| Go back to the version before | `sites.sh rollback` | your computer |
+| See whether every site answers | `sites.sh status` | your computer |
+| Take the sites out of nginx | `<REMOTE_DIR>/kit/sites.sh remove` | the server |
+
+- All sites switch at the same moment. If one doesn't answer with its new page, all go back.
+- **A new address:** add its line and `push`. That push goes back and names a `setup` command; run it on the server, then `push` again.
+- **Nothing is deleted.** Old versions stay in `<REMOTE_DIR>/releases`. When they take too much space, remove old ones yourself, but not the one `current` points to.
+- A wrong address shows the site's own `404.html`.
+- Not supported yet: servers with SELinux switched on.
+
+---
+
 ## Deploy on every push (GitHub Actions)
 
 1. On the server, run `deploy/setup.sh cd-workflow` and choose how deploys start:

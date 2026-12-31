@@ -1,0 +1,20 @@
+# Many static sites, deployed together with sites.sh. Copy to sites.conf and change.
+# Keep it out of a public repository: it says where your server is.
+
+# Names the nginx files on the server. Different from the slug of every app on that server.
+PROJECT=my-docs
+# As you write it after `ssh`: a name from ~/.ssh/config, or user@host.
+SERVER=my-server
+# Folder on the server for the files. nginx must be able to read it.
+REMOTE_DIR=/home/me/my-docs/sites
+# A certificate that covers all addresses below.
+CERT=/etc/nginx/ssl/example.com/origin.pem
+KEY=/etc/nginx/ssl/example.com/origin.key
+
+# Where the folders below start, seen from this file, and the command that builds the sites there.
+FROM=.
+BUILD=npm run build
+
+# address              folder with the finished files
+docs.example.com       docs/dist
+blog.example.com       blog/dist
