@@ -15,6 +15,9 @@ KEY=/etc/nginx/ssl/example.com/origin.key
 FROM=.
 BUILD=npm run build
 
+# How many versions stay on the server. Older ones are deleted after a push. Without this line, all stay.
+KEEP=5
+
 # address              folder with the finished files
 docs.example.com       docs/dist
 blog.example.com       blog/dist

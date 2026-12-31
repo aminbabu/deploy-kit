@@ -11,7 +11,7 @@
 #
 #   -c FILE   the settings (default: sites.conf beside this script, then in this folder)
 #
-# It never deletes: old versions and old nginx files stay in <REMOTE_DIR> until you remove them.
+# Old versions and old nginx files stay in <REMOTE_DIR>. With KEEP=5, push deletes all but the newest 5 versions.
 # Runs on the bash 3.2 of macOS too.
 set -euo pipefail
 umask 022
@@ -31,7 +31,7 @@ usage() { sed -n '2,15p' "$0" | sed -E 's/^# ?//'; }
 load_conf() { # file
   local file="$1" line key value host dir n=0
   [[ -f "$file" ]] || dp_die "Settings not found: ${file} (copy sites.conf.example)"
-  PROJECT="" SERVER="" REMOTE_DIR="" CERT="" KEY="" FROM="." BUILD="" HTTP_PORT=80 HTTPS_PORT=443
+  PROJECT="" SERVER="" REMOTE_DIR="" CERT="" KEY="" FROM="." BUILD="" KEEP="" HTTP_PORT=80 HTTPS_PORT=443
   HOSTS=() DIRS=()
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))
@@ -40,7 +40,7 @@ load_conf() { # file
     if [[ "$line" =~ ^([A-Z_]+)=(.*)$ ]]; then
       key="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
       case "$key" in
-        PROJECT | SERVER | REMOTE_DIR | CERT | KEY | FROM | BUILD | HTTP_PORT | HTTPS_PORT) printf -v "$key" '%s' "$value" ;;
+        PROJECT | SERVER | REMOTE_DIR | CERT | KEY | FROM | BUILD | KEEP | HTTP_PORT | HTTPS_PORT) printf -v "$key" '%s' "$value" ;;
         *) dp_die "${file}:${n}: unknown setting ${key}" ;;
       esac
       continue
@@ -55,6 +55,7 @@ load_conf() { # file
   [[ "$REMOTE_DIR" =~ $PATH_RE && "$REMOTE_DIR" =~ ^/[^/]+/.*[^/]$ && "${REMOTE_DIR}/" != */../* ]] || dp_die "REMOTE_DIR: a full path at least two folders deep, without / at the end"
   [[ "$CERT" =~ $PATH_RE && "$CERT" == /* && "$KEY" =~ $PATH_RE && "$KEY" == /* ]] || dp_die "CERT and KEY: full paths on the server"
   [[ "$HTTP_PORT" =~ ^[0-9]+$ && "$HTTPS_PORT" =~ ^[0-9]+$ ]] || dp_die "HTTP_PORT and HTTPS_PORT: numbers"
+  [[ -z "$KEEP" || "$KEEP" =~ ^([2-9]|[1-9][0-9]+)$ ]] || dp_die "KEEP: how many versions stay, 2 or more"
   ((${#HOSTS[@]})) || dp_die "${file} names no site"
 }
 
@@ -141,6 +142,21 @@ one_at_a_time() {
   flock -n 9 || dp_die "Another push or rollback is running."
 }
 
+# Deletes whole versions only: not the newest KEEP, the one online, or the one that rollback goes to.
+prune() {
+  local dir id left="$KEEP" now before
+  [[ -n "$KEEP" ]] || return 0
+  now="$(version_now)" before="$(cat "${REMOTE_DIR}/previous" 2>/dev/null || true)"
+  [[ -n "$now" ]] || return 0
+  while IFS= read -r id; do
+    dir="${REMOTE_DIR}/releases/${id}"
+    [[ "$id" =~ ^[0-9]{8}-[0-9]{6}$ && -d "$dir" && ! -L "$dir" ]] || continue
+    if ((left > 0)); then left=$((left - 1)); continue; fi
+    [[ "$id" != "$now" && "$id" != "$before" ]] || continue
+    if rm -r -- "$dir"; then dp_info "Deleted the old version ${id}"; else dp_warn "Could not delete ${dir}"; fi
+  done < <(ls -1 "${REMOTE_DIR}/releases" | sort -r)
+}
+
 cmd__activate() { # version
   local id="$1" part before host
   part="${REMOTE_DIR}/releases/${id}.part"
@@ -157,6 +173,7 @@ cmd__activate() { # version
   mkdir -p "${REMOTE_DIR}/kit"
   cp -R "${REMOTE_DIR}/releases/${id}/kit/." "${REMOTE_DIR}/kit/"
   dp_ok "All sites switched to ${id}"
+  prune
 }
 
 cmd__rollback() {

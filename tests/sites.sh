@@ -43,7 +43,9 @@ conf "$A" 'PROJECT=a--b'; refuses "a name with two dashes" "PROJECT" sites push
 conf; refuses "no sites" "names no site" sites push
 conf "$A" 'c.example.test c'; refuses "a site that was not built" "no index.html" sites push
 conf "$A" 'BUILD=exit 3'; refuses "a build that fails" "Nothing was uploaded" sites push
-ok "it never deletes" bash -c "! grep -nE '(^|[^a-z-])(rm|rmdir|unlink|shred)( |\$)|-delete' '$ROOT/sites.sh'"
+conf "$A" 'KEEP=1'; refuses "too few versions to go back" "KEEP" sites push
+conf "$A" 'KEEP=x'; refuses "no number of versions" "KEEP" sites push
+ok "only prune deletes, in one place" test "$(grep -cE '(^|[^a-z-])(rm|rmdir|unlink|shred)( |$)|-delete' "$ROOT/sites.sh")" = 1
 
 if ! command -v nginx >/dev/null 2>&1; then
   printf '\nnginx is not here: the other tests were left out.\nSummary: %d passed, %d failed\n' "$PASS" "$FAIL"
@@ -118,6 +120,22 @@ touch "$T/broken"; refuses "a connection that breaks" "The sites are as before" 
 mv "$T/broken" "$T/mended"
 ok "changes nothing" test "$(now)" = "$v2"
 ok "and keeps the first version" test -d "$T/srv/web/sites/$v1"
+
+rel="$T/srv/web/sites/releases"
+count() { ls "$rel" | grep -cE '^[0-9]{8}-[0-9]{6}$'; }
+ok "without KEEP every version stays" test "$(count)" = 2
+mkdir -p "$rel"/2020010{1,2,3}-000000/a "$rel/20200104-000000.part" "$rel/notes" "$T/elsewhere"
+echo x >"$T/elsewhere/file"; ln -s "$T/elsewhere" "$rel/20200105-000000"
+# An old version is online: the next push makes it the one to go back to.
+ln -sfn "releases/20200102-000000" "$T/srv/web/sites/current"
+sleep 1; conf "$A" "$B" KEEP=3; ok "push with KEEP" sites push --no-build
+ok "the newest three stay" test "$(count)" -ge 3 -a -d "$rel/$(basename "$(now)")" -a -d "$rel/$(basename "$v2")" -a -d "$rel/$(basename "$v1")"
+ok "and the one that rollback goes to" test -d "$rel/20200102-000000"
+ok "older ones are gone" test ! -e "$rel/20200101-000000" -a ! -e "$rel/20200103-000000"
+ok "nothing else is touched" test -d "$rel/20200104-000000.part" -a -d "$rel/notes" -a -L "$rel/20200105-000000" -a -s "$T/elsewhere/file"
+ok "the new version is online" is a.example.test / "<h1>two</h1>"
+mv "$rel/notes" "$rel/20200105-000000" "$T/"
+v2="$(now)"; sleep 1
 
 echo "4. Another address later"
 site c three; conf "$A" "$B" "c.example.test c"

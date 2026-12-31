@@ -225,7 +225,7 @@ From then on, `push` is enough.
 
 - All sites switch at the same moment. If one doesn't answer with its new page, all go back.
 - **A new address:** add its line and `push`. That push goes back and names a `setup` command; run it on the server, then `push` again.
-- **Nothing is deleted.** Old versions stay in `<REMOTE_DIR>/releases`. When they take too much space, remove old ones yourself, but not the one `current` points to.
+- **Old versions** stay in `<REMOTE_DIR>/releases`. With `KEEP=5` in `sites.conf`, a push that worked deletes all but the newest five, and never the one online or the one `rollback` goes to. Without `KEEP`, nothing is deleted.
 - A wrong address shows the site's own `404.html`.
 - Not supported yet: servers with SELinux switched on.
 
